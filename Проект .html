@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Открытая гонка</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; overflow: hidden;
+    background: #0d1117;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    height: 100%; width: 100%;
+  }
+  #game {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #3a7d44;
+  }
+  #hud {
+    position: fixed;
+    top: 16px; left: 16px;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,.7);
+    font-size: 16px;
+    pointer-events: none;
+    user-select: none;
+  }
+  #hud .speed {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  #hud .speed span {
+    font-size: 15px;
+    font-weight: 400;
+    opacity: .75;
+  }
+  #minimap {
+    position: fixed;
+    bottom: 16px; right: 16px;
+    border: 2px solid rgba(255,255,255,.6);
+    border-radius: 8px;
+    background: rgba(20,30,20,.55);
+  }
+  #help {
+    position: fixed;
+    bottom: 16px; left: 16px;
+    color: #fff;
+    background: rgba(0,0,0,.35);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    user-select: none;
+  }
+  #resetBtn {
+    position: fixed;
+    top: 16px; right: 16px;
+    padding: 8px 14px;
+    background: rgba(0,0,0,.4);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.4);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  #resetBtn:hover { background: rgba(0,0,0,.6); }
+
+  #settingsBtn {
+    position: fixed;
+    top: 16px; right: 104px;
+    width: 36px; height: 36px;
+    background: rgba(0,0,0,.4);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.4);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #settingsBtn:hover { background: rgba(0,0,0,.6); }
+
+  #settingsPanel {
+    position: fixed;
+    top: 62px; right: 16px;
+    width: 220px;
+    background: rgba(15,20,15,.9);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 10px;
+    padding: 16px;
+    color: #fff;
+    font-size: 13px;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  }
+  #settingsPanel.open { display: block; }
+  #settingsPanel h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .settingRow {
+    margin-bottom: 14px;
+  }
+  .settingRow:last-child { margin-bottom: 0; }
+  .settingLabel {
+    margin-bottom: 6px;
+    opacity: .85;
+  }
+  .segGroup {
+    display: flex;
+    gap: 6px;
+  }
+  .segBtn {
+    flex: 1;
+    text-align: center;
+    padding: 6px 0;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .segBtn.active {
+    background: #ff6a00;
+    border-color: #ff6a00;
+    font-weight: 600;
+  }
+  .checkRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  #selectScreen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 30%, #1c2b1e, #0a0f0a 70%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif;
+  }
+  #selectScreen h1 {
+    font-size: 28px;
+    margin: 0 0 6px;
+    letter-spacing: 1px;
+  }
+  #selectScreen p.sub {
+    margin: 0 0 32px;
+    opacity: .7;
+    font-size: 14px;
+  }
+  .charRow {
+    display: flex;
+    gap: 28px;
+  }
+  .charCard {
+    width: 190px;
+    background: rgba(255,255,255,.06);
+    border: 2px solid rgba(255,255,255,.15);
+    border-radius: 14px;
+    padding: 20px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .charCard:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,255,255,.4);
+    background: rgba(255,255,255,.1);
+  }
+  .charCard canvas {
+    display: block;
+    margin: 0 auto 14px;
+  }
+  .charCard .name {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .charCard .desc {
+    font-size: 12px;
+    opacity: .65;
+  }
+  #selectScreen.hidden { display: none; }
+
+  /* mobile touch controls */
+  #touchControls {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    display: none;
+    justify-content: space-between;
+    padding: 20px;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  .touchBtn {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.18);
+    border: 2px solid rgba(255,255,255,.5);
+    color: #fff;
+    font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  .dpad { display: flex; gap: 14px; }
+  @media (pointer: coarse) {
+    #touchControls { display: flex; }
+    #help { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="selectScreen">
+  <h1>Выбери гонщика</h1>
+  <p class="sub">от этого выбора зависит машина и ник над ней</p>
+  <div class="charRow">
+    <div class="charCard" data-char="ABOKA">
+      <canvas width="140" height="90" data-preview="ABOKA"></canvas>
+      <div class="name">ABOKA</div>
+      <div class="desc">синий спорткар, резкий разгон</div>
+    </div>
+    <div class="charCard" data-char="KVINKI">
+      <canvas width="140" height="90" data-preview="KVINKI"></canvas>
+      <div class="name">KVINKI</div>
+      <div class="desc">оранжевый спорткар, выше макс. скорость</div>
+    </div>
+  </div>
+</div>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div class="speed"><span id="speedVal">0</span><span> км/ч</span></div>
+</div>
+<button id="resetBtn">↺ Сброс</button>
+<button id="settingsBtn" title="Настройки">⚙️</button>
+<div id="settingsPanel">
+  <h3>Настройки</h3>
+  <div class="settingRow">
+    <div class="settingLabel">Частота обновления</div>
+    <div class="segGroup">
+      <div class="segBtn" data-fps="60">60 Гц</div>
+      <div class="segBtn" data-fps="120">120 Гц</div>
+    </div>
+  </div>
+  <div class="settingRow">
+    <label class="checkRow">
+      <input type="checkbox" id="showHelpToggle" checked>
+      Показывать подсказки
+    </label>
+  </div>
+  <div class="settingRow">
+    <label class="checkRow">
+      <input type="checkbox" id="showMiniToggle" checked>
+      Показывать мини-карту
+    </label>
+  </div>
+</div>
+<canvas id="minimap" width="160" height="160"></canvas>
+<div id="help">
+  ⬆️ / W — газ&nbsp;&nbsp; ⬇️ / S — тормоз/назад<br>
+  ⬅️➡️ / A D — руль&nbsp;&nbsp; Пробел — ручник
+</div>
+
+<div id="touchControls">
+  <div class="dpad">
+    <div class="touchBtn" id="btnLeft">◀</div>
+    <div class="touchBtn" id="btnRight">▶</div>
+  </div>
+  <div class="dpad">
+    <div class="touchBtn" id="btnBrake">⛔</div>
+    <div class="touchBtn" id="btnGas">▲</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const mini = document.getElementById('minimap');
+  const mctx = mini.getContext('2d');
+  const speedVal = document.getElementById('speedVal');
+
+  function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- WORLD ----------
+  const WORLD = 4000; // world is WORLD x WORLD, centered at 0,0
+
+  // Roads defined as a list of segments (thick lines) forming an open network of loops.
+  // Each road: {x1,y1,x2,y2,width}
+  const roads = [];
+  function addRoad(x1,y1,x2,y2,w){ roads.push({x1,y1,x2,y2,w}); }
+
+  // Build a network: an outer loop, an inner loop, cross roads, and a figure-eight extra loop.
+  const R = 1500, r = 700;
+  const octPoints = (radius, n=8, rot=0) => {
+    const pts = [];
+    for(let i=0;i<n;i++){
+      const a = rot + i*(Math.PI*2/n);
+      pts.push([Math.cos(a)*radius, Math.sin(a)*radius]);
+    }
+    return pts;
+  };
+  const outer = octPoints(R, 8, Math.PI/8);
+  const inner = octPoints(r, 8, Math.PI/8);
+  for(let i=0;i<outer.length;i++){
+    const a = outer[i], b = outer[(i+1)%outer.length];
+    addRoad(a[0],a[1],b[0],b[1], 140);
+  }
+  for(let i=0;i<inner.length;i++){
+    const a = inner[i], b = inner[(i+1)%inner.length];
+    addRoad(a[0],a[1],b[0],b[1], 120);
+  }
+  // spokes connecting inner and outer
+  for(let i=0;i<outer.length;i+=2){
+    addRoad(outer[i][0],outer[i][1], inner[i][0],inner[i][1], 110);
+  }
+  // a couple of long diagonal roads crossing the whole map
+  addRoad(-WORLD/2+200,-WORLD/2+200, WORLD/2-200, WORLD/2-200, 130);
+  addRoad(-WORLD/2+200, WORLD/2-200, WORLD/2-200, -WORLD/2+200, 130);
+  // small loop out in a far corner
+  const farLoop = octPoints(500, 6, 0.3).map(p=>[p[0]+1500, p[1]-1500]);
+  for(let i=0;i<farLoop.length;i++){
+    const a = farLoop[i], b = farLoop[(i+1)%farLoop.length];
+    addRoad(a[0],a[1],b[0],b[1], 110);
+  }
+  addRoad(1500,-1500, R*Math.cos(Math.PI/8), R*Math.sin(Math.PI/8), 110);
+
+  // scattered decoration: trees & rocks (avoid too close to roads roughly, simple random ok)
+  const decor = [];
+  function distToSeg(px,py,x1,y1,x2,y2){
+    const dx=x2-x1, dy=y2-y1;
+    const len2 = dx*dx+dy*dy || 1;
+    let t = ((px-x1)*dx+(py-y1)*dy)/len2;
+    t = Math.max(0,Math.min(1,t));
+    const cx = x1+t*dx, cy = y1+t*dy;
+    return Math.hypot(px-cx,py-cy);
+  }
+  function nearRoad(x,y,margin){
+    for(const rd of roads){
+      if(distToSeg(x,y,rd.x1,rd.y1,rd.x2,rd.y2) < rd.w/2 + margin) return true;
+    }
+    return false;
+  }
+  for(let i=0;i<900;i++){
+    const x = (Math.random()-0.5)*WORLD;
+    const y = (Math.random()-0.5)*WORLD;
+    if(nearRoad(x,y,60)) continue;
+    decor.push({x,y, type: Math.random()<0.75?'tree':'rock', s: 0.7+Math.random()*0.9});
+  }
+  // checkpoints (rings) placed along outer loop for a sense of a course, purely cosmetic scoring
+  const checkpoints = outer.map(p=>({x:p[0], y:p[1], r: 90}));
+
+  // ---------- CHARACTERS ----------
+  const CHARACTERS = {
+    ABOKA: {
+      name: 'ABOKA',
+      colors: ['#4fa8ff', '#0d5bb8'],
+      accelMult: 1.35,
+      maxSpeedMult: 0.92,
+    },
+    KVINKI: {
+      name: 'KVINKI',
+      colors: ['#ffb347', '#c8390a'],
+      accelMult: 1.0,
+      maxSpeedMult: 1.12,
+    },
+  };
+  let currentChar = CHARACTERS.KVINKI;
+  let NICKNAME = 'KVINKI';
+
+  // ---------- CAR ----------
+  const car = {
+    x: outer[0][0], y: outer[0][1],
+    angle: Math.atan2(outer[1][1]-outer[0][1], outer[1][0]-outer[0][0]),
+    speed: 0,
+    steer: 0,
+    len: 34, wid: 16,
+  };
+  const BASE_MAX_SPEED = 620;       // px/s forward
+  const MAX_REVERSE = 220;
+  const BASE_ACCEL = 320;
+  const BRAKE_DECEL = 700;
+  const FRICTION = 140;
+  const OFFROAD_FRICTION = 560;
+  const TURN_RATE = 2.6; // rad/s at full steer, scales with speed
+  let MAX_SPEED = BASE_MAX_SPEED;
+  let ACCEL = BASE_ACCEL;
+
+  function applyCharacter(key){
+    currentChar = CHARACTERS[key];
+    NICKNAME = currentChar.name;
+    MAX_SPEED = BASE_MAX_SPEED * currentChar.maxSpeedMult;
+    ACCEL = BASE_ACCEL * currentChar.accelMult;
+    cachedCarGrad = null; // rebuilt lazily on next draw for the new colors
+    cachedNickWidth = null;
+  }
+  let cachedCarGrad = null;
+  let cachedNickWidth = null;
+  applyCharacter('KVINKI');
+
+  let lap = 0;
+  let nextCheckpoint = 1;
+  let bestLapTime = null;
+  let lapTimer = 0;
+
+  const keys = {};
+  window.addEventListener('keydown', e=>{ keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+
+  // touch controls
+  function bindHold(id, key){
+    const el = document.getElementById(id);
+    const on = e=>{ e.preventDefault(); keys[key]=true; };
+    const off = e=>{ e.preventDefault(); keys[key]=false; };
+    el.addEventListener('touchstart', on, {passive:false});
+    el.addEventListener('touchend', off, {passive:false});
+    el.addEventListener('touchcancel', off, {passive:false});
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  }
+  bindHold('btnGas','arrowup');
+  bindHold('btnBrake','arrowdown');
+  bindHold('btnLeft','arrowleft');
+  bindHold('btnRight','arrowright');
+
+  // ---------- SETTINGS ----------
+  let targetFPS = 60;
+  let showHelp = true;
+  let showMini = true;
+
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsPanel = document.getElementById('settingsPanel');
+  settingsBtn.addEventListener('click', ()=>{
+    settingsPanel.classList.toggle('open');
+  });
+  document.addEventListener('click', (e)=>{
+    if(!settingsPanel.contains(e.target) && e.target !== settingsBtn && settingsPanel.classList.contains('open')){
+      settingsPanel.classList.remove('open');
+    }
+  });
+
+  const fpsBtns = document.querySelectorAll('.segBtn[data-fps]');
+  function setFPS(v){
+    targetFPS = v;
+    fpsBtns.forEach(b=> b.classList.toggle('active', Number(b.dataset.fps) === v));
+  }
+  fpsBtns.forEach(b=>{
+    b.addEventListener('click', ()=> setFPS(Number(b.dataset.fps)));
+  });
+  setFPS(60);
+
+  const helpEl = document.getElementById('help');
+  const miniEl = document.getElementById('minimap');
+  document.getElementById('showHelpToggle').addEventListener('change', (e)=>{
+    showHelp = e.target.checked;
+    helpEl.style.display = showHelp ? '' : 'none';
+  });
+  document.getElementById('showMiniToggle').addEventListener('change', (e)=>{
+    showMini = e.target.checked;
+    miniEl.style.display = showMini ? '' : 'none';
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    car.x = outer[0][0]; car.y = outer[0][1];
+    car.angle = Math.atan2(outer[1][1]-outer[0][1], outer[1][0]-outer[0][0]);
+    car.speed = 0;
+    lap = 0; nextCheckpoint = 1; lapTimer = 0; bestLapTime = null;
+  });
+
+  function isOnRoad(x,y){
+    for(const rd of roads){
+      if(distToSeg(x,y,rd.x1,rd.y1,rd.x2,rd.y2) < rd.w/2) return true;
+    }
+    return false;
+  }
+
+  let lastTime = performance.now();
+  let gameStarted = false;
+
+  function drawPreviewCar(pctx, w, h, key){
+    const ch = CHARACTERS[key];
+    pctx.clearRect(0,0,w,h);
+    pctx.save();
+    pctx.translate(w/2, h/2);
+    pctx.rotate(-0.15);
+    const L = 70, W = 34;
+    const grad = pctx.createLinearGradient(-L/2,0,L/2,0);
+    grad.addColorStop(0, ch.colors[0]);
+    grad.addColorStop(0.55, ch.colors[0]);
+    grad.addColorStop(1, ch.colors[1]);
+    pctx.fillStyle = grad;
+    pctx.beginPath();
+    pctx.moveTo(-L/2+6, -W/2+2);
+    pctx.lineTo(-L/2+20, -W/2-4);
+    pctx.lineTo(L*0.05, -W/2-2);
+    pctx.lineTo(L/2-18, -W/2+5);
+    pctx.lineTo(L/2, 0);
+    pctx.lineTo(L/2-18, W/2-5);
+    pctx.lineTo(L*0.05, W/2+2);
+    pctx.lineTo(-L/2+20, W/2+4);
+    pctx.lineTo(-L/2+6, W/2-2);
+    pctx.closePath();
+    pctx.fill();
+    pctx.fillStyle = '#bfe6f5';
+    pctx.beginPath();
+    pctx.moveTo(-L*0.06, -W/2+6);
+    pctx.lineTo(L*0.22, -W/2+8);
+    pctx.lineTo(L*0.30, 0);
+    pctx.lineTo(L*0.22, W/2-8);
+    pctx.lineTo(-L*0.06, W/2-6);
+    pctx.lineTo(-L*0.12, 0);
+    pctx.closePath();
+    pctx.fill();
+    pctx.fillStyle = 'rgba(255,255,255,0.85)';
+    pctx.fillRect(-L/2+14, -3, L-28, 6);
+    pctx.restore();
+  }
+
+  document.querySelectorAll('canvas[data-preview]').forEach(c=>{
+    const key = c.dataset.preview;
+    drawPreviewCar(c.getContext('2d'), c.width, c.height, key);
+  });
+
+  const selectScreen = document.getElementById('selectScreen');
+  document.querySelectorAll('.charCard').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      applyCharacter(card.dataset.char);
+      selectScreen.classList.add('hidden');
+      if(!gameStarted){
+        gameStarted = true;
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+    });
+  });
+
+  function update(dt){
+    const forward = keys['arrowup'] || keys['w'];
+    const backward = keys['arrowdown'] || keys['s'];
+    const left = keys['arrowleft'] || keys['a'];
+    const right = keys['arrowright'] || keys['d'];
+    const handbrake = keys[' '];
+
+    if(forward) car.speed += ACCEL*dt;
+    else if(backward){
+      if(car.speed > 10) car.speed -= BRAKE_DECEL*dt; // braking
+      else car.speed -= ACCEL*0.7*dt; // reverse
+    } else {
+      // natural friction
+      const onRoad = isOnRoad(car.x,car.y);
+      const fr = onRoad ? FRICTION : OFFROAD_FRICTION;
+      if(car.speed > 0) car.speed = Math.max(0, car.speed - fr*dt);
+      else if(car.speed < 0) car.speed = Math.min(0, car.speed + fr*dt);
+    }
+
+    if(handbrake){
+      if(car.speed>0) car.speed = Math.max(0, car.speed-900*dt);
+      else car.speed = Math.min(0, car.speed+900*dt);
+    }
+
+    car.speed = Math.max(-MAX_REVERSE, Math.min(MAX_SPEED, car.speed));
+
+    // off-road top speed penalty
+    if(!isOnRoad(car.x,car.y)){
+      const capOff = MAX_SPEED*0.45;
+      if(car.speed > capOff) car.speed = Math.max(capOff, car.speed - 260*dt);
+    }
+
+    const speedFrac = car.speed/MAX_SPEED;
+    let steerInput = 0;
+    if(left) steerInput -= 1;
+    if(right) steerInput += 1;
+    const turnScale = Math.min(1, Math.abs(car.speed)/120) ;
+    car.angle += steerInput * TURN_RATE * turnScale * (car.speed<0?-1:1) * dt;
+
+    car.x += Math.cos(car.angle) * car.speed * dt;
+    car.y += Math.sin(car.angle) * car.speed * dt;
+
+    // keep inside world bounds loosely
+    const half = WORLD/2 - 40;
+    car.x = Math.max(-half, Math.min(half, car.x));
+    car.y = Math.max(-half, Math.min(half, car.y));
+
+    // checkpoint / lap logic
+    const cp = checkpoints[nextCheckpoint % checkpoints.length];
+    if(Math.hypot(car.x-cp.x, car.y-cp.y) < cp.r){
+      nextCheckpoint++;
+      if(nextCheckpoint % checkpoints.length === 0){
+        lap++;
+        bestLapTime = bestLapTime===null ? lapTimer : Math.min(bestLapTime, lapTimer);
+        lapTimer = 0;
+      }
+    }
+    lapTimer += dt;
+
+    speedVal.textContent = Math.abs(Math.round(car.speed*0.18)); // arbitrary km/h scale
+  }
+
+  // ---------- RENDER ----------
+  const ROAD_DASH = [18,18];
+  const NO_DASH = [];
+
+  function drawRoads(g, camX, camY){
+    g.lineCap = 'round';
+    // road bed
+    for(const rd of roads){
+      g.strokeStyle = '#555b63';
+      g.lineWidth = rd.w;
+      g.beginPath();
+      g.moveTo(rd.x1-camX, rd.y1-camY);
+      g.lineTo(rd.x2-camX, rd.y2-camY);
+      g.stroke();
+    }
+    // dashed center line
+    g.setLineDash(ROAD_DASH);
+    for(const rd of roads){
+      g.strokeStyle = '#e8d24a';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(rd.x1-camX, rd.y1-camY);
+      g.lineTo(rd.x2-camX, rd.y2-camY);
+      g.stroke();
+    }
+    g.setLineDash(NO_DASH);
+  }
+
+  function drawDecor(g, camX, camY){
+    for(const d of decor){
+      const sx = d.x-camX, sy = d.y-camY;
+      if(sx < -80 || sx > g.canvas.width+80 || sy < -80 || sy > g.canvas.height+80) continue;
+      if(d.type === 'tree'){
+        g.fillStyle = '#5b3a22';
+        g.fillRect(sx-3, sy-4, 6, 16*d.s);
+        g.fillStyle = '#2f6b34';
+        g.beginPath();
+        g.arc(sx, sy-14*d.s, 16*d.s, 0, Math.PI*2);
+        g.fill();
+      } else {
+        g.fillStyle = '#8b8f94';
+        g.beginPath();
+        g.ellipse(sx, sy, 10*d.s, 7*d.s, 0.4, 0, Math.PI*2);
+        g.fill();
+      }
+    }
+  }
+
+  // Bake the whole (static) world - grass, grid, roads, decoration - into an
+  // offscreen canvas ONCE. Every frame we then just blit the visible slice of
+  // it instead of redrawing ~900 trees/rocks and every road segment each frame.
+  const BAKE_SCALE = 0.6; // slightly downsampled to keep memory/paint cost low
+  const worldCanvas = document.createElement('canvas');
+  worldCanvas.width = Math.round(WORLD*BAKE_SCALE);
+  worldCanvas.height = Math.round(WORLD*BAKE_SCALE);
+  const wctx = worldCanvas.getContext('2d');
+  (function bakeWorld(){
+    wctx.save();
+    wctx.scale(BAKE_SCALE, BAKE_SCALE);
+    wctx.translate(WORLD/2, WORLD/2);
+    // grass
+    wctx.fillStyle = '#3a7d44';
+    wctx.fillRect(-WORLD/2, -WORLD/2, WORLD, WORLD);
+    // grid
+    wctx.strokeStyle = 'rgba(0,0,0,0.05)';
+    wctx.lineWidth = 1;
+    const grid = 200;
+    for(let x=-WORLD/2; x<=WORLD/2; x+=grid){
+      wctx.beginPath(); wctx.moveTo(x,-WORLD/2); wctx.lineTo(x,WORLD/2); wctx.stroke();
+    }
+    for(let y=-WORLD/2; y<=WORLD/2; y+=grid){
+      wctx.beginPath(); wctx.moveTo(-WORLD/2,y); wctx.lineTo(WORLD/2,y); wctx.stroke();
+    }
+    // fake a canvas-sized viewport for the decor culling check (bake everything, so make it huge)
+    wctx.canvas._bakeOverride = true;
+    drawRoads(wctx, 0, 0);
+    drawDecorAll(wctx);
+    wctx.restore();
+  })();
+
+  function drawDecorAll(g){
+    // unculled version used only for the one-time bake
+    for(const d of decor){
+      const sx = d.x, sy = d.y;
+      if(d.type === 'tree'){
+        g.fillStyle = '#5b3a22';
+        g.fillRect(sx-3, sy-4, 6, 16*d.s);
+        g.fillStyle = '#2f6b34';
+        g.beginPath();
+        g.arc(sx, sy-14*d.s, 16*d.s, 0, Math.PI*2);
+        g.fill();
+      } else {
+        g.fillStyle = '#8b8f94';
+        g.beginPath();
+        g.ellipse(sx, sy, 10*d.s, 7*d.s, 0.4, 0, Math.PI*2);
+        g.fill();
+      }
+    }
+  }
+
+  function drawCheckpoints(camX,camY){
+    checkpoints.forEach((cp,i)=>{
+      const sx = cp.x-camX, sy = cp.y-camY;
+      if(sx<-100||sx>canvas.width+100||sy<-100||sy>canvas.height+100) return;
+      const active = i === (nextCheckpoint % checkpoints.length);
+      ctx.beginPath();
+      ctx.arc(sx, sy, cp.r, 0, Math.PI*2);
+      ctx.strokeStyle = active ? 'rgba(255,80,80,0.85)' : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = active ? 5 : 2;
+      ctx.stroke();
+    });
+  }
+
+  function drawCar(camX,camY){
+    const sx = car.x-camX, sy = car.y-camY;
+    ctx.save();
+    ctx.translate(sx,sy);
+    ctx.rotate(car.angle);
+
+    const L = car.len, W = car.wid;
+
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(1, 2, L/2, W/2, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // rear wheels
+    ctx.fillStyle = '#111';
+    ctx.fillRect(-L/2+4, -W/2-3, 9, 4);
+    ctx.fillRect(-L/2+4, W/2-1, 9, 4);
+    // front wheels
+    ctx.fillRect(L/2-14, -W/2-3, 9, 4);
+    ctx.fillRect(L/2-14, W/2-1, 9, 4);
+
+    // sleek sportscar silhouette: low nose, teardrop cabin, wide rear haunches
+    if(!cachedCarGrad){
+      cachedCarGrad = ctx.createLinearGradient(-L/2,0,L/2,0);
+      cachedCarGrad.addColorStop(0, currentChar.colors[0]);
+      cachedCarGrad.addColorStop(0.55, currentChar.colors[0]);
+      cachedCarGrad.addColorStop(1, currentChar.colors[1]);
+    }
+    ctx.fillStyle = cachedCarGrad;
+    ctx.beginPath();
+    ctx.moveTo(-L/2+3, -W/2+1);          // rear left
+    ctx.lineTo(-L/2+10, -W/2-2);          // rear haunch bulge
+    ctx.lineTo(L*0.05, -W/2-1);           // mid side
+    ctx.lineTo(L/2-9, -W/2+2.5);          // cabin taper
+    ctx.lineTo(L/2, 0);                   // nose tip
+    ctx.lineTo(L/2-9, W/2-2.5);
+    ctx.lineTo(L*0.05, W/2+1);
+    ctx.lineTo(-L/2+10, W/2+2);
+    ctx.lineTo(-L/2+3, W/2-1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // spoiler
+    ctx.fillStyle = '#1c1c1c';
+    ctx.fillRect(-L/2, -W/2-1, 3, W+2);
+    ctx.fillRect(-L/2+1, -W/2-1, 1.5, 2.5);
+    ctx.fillRect(-L/2+1, W/2-1.5, 1.5, 2.5);
+
+    // cabin / windshield
+    ctx.fillStyle = '#bfe6f5';
+    ctx.beginPath();
+    ctx.moveTo(-L*0.06, -W/2+3);
+    ctx.lineTo(L*0.22, -W/2+4);
+    ctx.lineTo(L*0.30, 0);
+    ctx.lineTo(L*0.22, W/2-4);
+    ctx.lineTo(-L*0.06, W/2-3);
+    ctx.lineTo(-L*0.12, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // center racing stripe
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(-L/2+8, -2, L-16, 4);
+
+    ctx.restore();
+
+    // nickname label above the car, upright regardless of car rotation
+    ctx.save();
+    ctx.translate(sx, sy - W - 14);
+    ctx.font = '700 13px Segoe UI, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textW = cachedNickWidth !== null ? cachedNickWidth : (cachedNickWidth = ctx.measureText(NICKNAME).width);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(-textW/2-8, -11, textW+16, 22, 10) : ctx.rect(-textW/2-8, -11, textW+16, 22);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(NICKNAME, 0, 1);
+    ctx.restore();
+  }
+
+  function render(){
+    const camX = car.x - canvas.width/2;
+    const camY = car.y - canvas.height/2;
+
+    // Blit the pre-baked static world (grass + grid + roads + decor) instead
+    // of redrawing every road segment and ~900 trees/rocks each frame.
+    const worldPxW = worldCanvas.width, worldPxH = worldCanvas.height;
+    let sx = (camX + WORLD/2) * BAKE_SCALE;
+    let sy = (camY + WORLD/2) * BAKE_SCALE;
+    let sw = canvas.width * BAKE_SCALE;
+    let sh = canvas.height * BAKE_SCALE;
+    sx = Math.max(0, Math.min(worldPxW - sw, sx));
+    sy = Math.max(0, Math.min(worldPxH - sh, sy));
+    ctx.drawImage(worldCanvas, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+    drawCheckpoints(camX,camY);
+    drawCar(camX,camY);
+
+    // world border warning
+    ctx.strokeStyle = 'rgba(255,0,0,0.5)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(-WORLD/2-camX, -WORLD/2-camY, WORLD, WORLD);
+  }
+
+  function renderMini(){
+    mctx.clearRect(0,0,160,160);
+    mctx.fillStyle = 'rgba(20,40,20,0.4)';
+    mctx.fillRect(0,0,160,160);
+    const scale = 160/WORLD;
+    const toMini = (x,y)=>[80+x*scale, 80+y*scale];
+    mctx.strokeStyle = '#cfd3d8';
+    mctx.lineWidth = 2;
+    for(const rd of roads){
+      const [x1,y1] = toMini(rd.x1,rd.y1);
+      const [x2,y2] = toMini(rd.x2,rd.y2);
+      mctx.beginPath(); mctx.moveTo(x1,y1); mctx.lineTo(x2,y2); mctx.stroke();
+    }
+    const [cx,cy] = toMini(car.x,car.y);
+    mctx.fillStyle = '#ff4d4d';
+    mctx.beginPath();
+    mctx.arc(cx,cy,4,0,Math.PI*2);
+    mctx.fill();
+  }
+
+  let accumulator = 0;
+  let miniFrameSkip = 0;
+  function loop(now){
+    let dt = Math.min(0.05, (now-lastTime)/1000);
+    lastTime = now;
+    accumulator += dt;
+    const frameTime = 1/targetFPS;
+    // run as many fixed-size steps as needed to hit the target rate, so 60Hz
+    // feels the same regardless of the display's actual refresh rate, and
+    // 120Hz updates twice as often when the hardware can keep up. Cap the
+    // number of catch-up steps so a slow/dropped frame can't snowball into
+    // more and more physics steps ("spiral of death") and freeze the game.
+    let steps = 0;
+    while(accumulator >= frameTime && steps < 5){
+      update(frameTime);
+      accumulator -= frameTime;
+      steps++;
+    }
+    if(steps === 5) accumulator = 0; // drop the backlog instead of piling up
+
+    render();
+    // the minimap barely changes frame-to-frame; updating it at ~30Hz instead
+    // of every frame saves a chunk of work, especially at 120Hz.
+    miniFrameSkip++;
+    if(showMini && miniFrameSkip % 2 === 0) renderMini();
+
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
